@@ -189,6 +189,26 @@ label.ghost{cursor:pointer;display:inline-flex;align-items:center}
 .acl .mut{font-size:13px}
 @media(max-width:700px){.strip{grid-template-columns:repeat(2,minmax(0,1fr))}.node{grid-template-columns:1fr}.hub{position:static;margin-bottom:12px}.br{grid-template-columns:1fr;border-left:0;padding-left:0}}
 @media(max-width:600px){#q{width:130px}h2{font-size:28px}.rows li{grid-template-columns:44px minmax(0,1fr);gap:12px}.rows li .pill{grid-column:2;justify-self:start}.when b{font-size:24px}.vids li{grid-template-columns:1fr}.vids .ctl{justify-content:flex-start}.grid2,.grid3{grid-template-columns:1fr}#panel{padding:calc(14px + env(safe-area-inset-top)) 16px 40px}}
+#printout{display:none}
+.chk{display:flex;gap:10px;align-items:center;margin-top:16px;font-size:15px}.chk input{width:18px;height:18px}
+.shbtns{display:flex;flex-wrap:wrap;gap:10px}
+@media print{@page{margin:0.6in}
+ body>*:not(#printout){display:none!important}
+ body{background:#fff;color:#1b1f22}
+ #printout{display:block;-webkit-print-color-adjust:exact;print-color-adjust:exact;color:#1b1f22;background:#fff;font:10.5pt/1.4 Inter,system-ui,sans-serif}
+ #printout h1{font:600 20pt/1.15 "Source Serif 4",Georgia,serif;margin:0}
+ #printout .psub{color:#687076;margin:4px 0 0;font-size:10pt}
+ #printout section{margin-top:18pt}
+ #printout h2{font:600 13pt/1.2 "Source Serif 4",Georgia,serif;color:#1f5a6e;margin:0 0 6pt;break-after:avoid}
+ #printout h2 span{font:400 9pt Inter,system-ui,sans-serif;color:#687076;margin-left:8px}
+ #printout table{width:100%;border-collapse:collapse;table-layout:fixed}
+ #printout th{text-align:left;font-size:8.5pt;font-weight:600;color:#4a5560;background:#eef3f5;padding:4pt 6pt}
+ #printout th:nth-child(1){width:18%}#printout th:nth-child(3){width:16%}#printout th:nth-child(4){width:14%}
+ #printout td{vertical-align:top;padding:5pt 6pt;border-bottom:1px solid #d9dde0}
+ #printout tr{break-inside:avoid}
+ #printout .pl{color:#5f6b73;font-size:9pt;margin-top:2pt}
+ #printout .pe{color:#687076;margin:0}
+}
 @media(prefers-reduced-motion:reduce){#panel,#scrim{transition:none}}
 </style></head><body>
 <header class="top"><div class="bar"><h1 class="brand">Publishing Desk</h1><span class="today" id="today"></span>
@@ -198,6 +218,7 @@ label.ghost{cursor:pointer;display:inline-flex;align-items:center}
 <input type="file" id="restore" accept="application/json,.json" hidden>
 <div id="gate"><div class="gbox" id="gbox"><p class="status">Loading.</p></div></div>
 <datalist id="topics"></datalist>
+<div id="printout"></div>
 <div id="scrim"></div><aside id="panel" aria-label="Details"></aside><div id="toast" role="status"></div>
 <script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
@@ -388,7 +409,7 @@ function rNotes(){const ns=list('notes').filter(n=>match(n.title,n.category,n.wi
  for(const k of ks)h+=`<div class="grp"><h3>${esc(k)}</h3><ul class="notes">${G[k].map(n=>`<li class="${n.done?'done':''}"><input type="checkbox" data-nd="${esc(n.id)}" ${n.done?'checked':''} aria-label="Done"><div class="nt"><b>${esc(n.title)}</b>${n.window?` <span class="mut">· ${esc(n.window)}</span>`:''}${n.notes?`<div class="mut">${esc(n.notes)}</div>`:''}</div><button class="lnk" data-ndel="${esc(n.id)}" style="margin-left:auto;min-height:0;padding:0;font-size:13px">Delete</button></li>`).join('')}</ul></div>`;
  h+=`<form class="addn" id="addn"><input id="nt" placeholder="Add a note" aria-label="New note"><select id="nc" aria-label="Category">${NC.map(c=>`<option>${c}</option>`).join('')}</select><button>Add</button></form>`;
  return h+'</section>'}
-function foot(){return `<div class="foot"><p>Signed in as ${esc(me||'')}. Changes are shared with everyone on the access list.</p>${isAdmin()?'<button class="ghost" id="aclBtn">Manage access</button><button class="ghost" id="restoreBtn">Import</button>':''}<button class="ghost" id="backup">Back up</button><button class="ghost" id="signout">Sign out</button></div>`}
+function foot(){return `<div class="foot"><p>Signed in as ${esc(me||'')}. Changes are shared with everyone on the access list.</p>${isAdmin()?'<button class="ghost" id="aclBtn">Manage access</button><button class="ghost" id="restoreBtn">Import</button>':''}<button class="ghost" id="shareBtn">Share schedule</button><button class="ghost" id="backup">Back up</button><button class="ghost" id="signout">Sign out</button></div>`}
 function openAccess(){openId=null;gen=null;openCard=null;openBoard=null;delArm=false;const ad=acl.admins||[],mem=(acl.members||[]).filter(e=>!ad.includes(e));
  const row=(e,r)=>`<li><span>${esc(e)} <span class="mut">${r}</span></span>${e===me?'<span class="mut">You</span>':`<button class="lnk" data-aclrm="${esc(e)}">Remove</button>`}</li>`;
  $('#panel').innerHTML=`<div class="ph"><button class="x" data-close>Close</button></div><h3>Who can use this desk</h3>
@@ -453,6 +474,71 @@ function cardToStory(cid){const c=S.cards[cid];if(!c)return;const b=S.boards[c.b
  const first=String(c.text||'').split('\n').map(x=>x.trim()).find(Boolean)||(c.kind==='image'?'Story from board image':'New story');
  const id=newId('s');S.stories[id]={title:first.slice(0,90),date:'',writer:'',topic:b.name||'',notes:[String(c.text||'').trim(),okUrl(c.url)?c.url.trim():'','Made from the '+(b.name||'')+' board.'].filter(Boolean).join('\n\n'),steps:{}};
  c.storyId=id;save();toast('Added to Ideas as an unscheduled story.');render();openStory(id)}
+/* Share schedule: Comms stories in a date range, grouped by week. A video appears only under the story that uses it. Notes are left out. */
+function shareData(a,b,undated){const out={weeks:[],undated:[]};
+ const item=s=>{const d=pd(s.date),g=stage(s),v=s.videoId&&S.videos[s.videoId],nd=pd(s.nextDue);
+  const when=!d?(s.dateLabel||'No date yet'):s.tentative?(s.dateLabel||W[d.getDay()]+', '+fmt(d))+' (tentative)':W[d.getDay()]+', '+fmt(d);
+  const tags=evTags(s).map(t=>{if(t!=='Trifecta')return t;const r=triR(s),p=r.pos&&r.pos!=='General'?' '+r.pos:'',rs=triRange(r);return 'Trifecta'+p+(rs?' ('+rs+')':'')});
+  const lines=[];if(s.next)lines.push('Next step: '+s.next+(nd?', due '+fmt(nd):''));
+  if(v)lines.push('Video: '+[v.title,v.status||'Planned',v.dates].filter(Boolean).join(' · '));
+  if(tags.length)lines.push(tags.join(', '));
+  return{when,title:String(s.title||'Untitled'),stage:g.label,writer:s.writer||'',lines}};
+ const all=list('stories');
+ for(let w=monday(a);w<=b;w=addD(w,7)){const lo=w<a?a:w,e=addD(w,6),hi=e>b?b:e;
+  const xs=all.filter(s=>{const d=pd(s.date);return d&&d>=lo&&d<=hi}).sort(byDate);
+  out.weeks.push({label:'Week of '+fmt(w),range:fmt(lo)+' to '+fmt(hi),items:xs.map(item)})}
+ if(undated)out.undated=all.filter(s=>!pd(s.date)&&stage(s).label!=='Published').sort((p,q)=>String(p.title).localeCompare(String(q.title))).map(item);
+ return out}
+const shareTitle='Comms web publishing schedule';
+const shareSub=(a,b)=>fmt(a)+(a.getFullYear()!==b.getFullYear()?', '+a.getFullYear():'')+' to '+fmt(b)+', '+b.getFullYear()+' · Prepared '+fmt(today())+', '+today().getFullYear();
+function openShare(){openId=null;gen=null;openCard=null;openBoard=null;delArm=false;const m=monday(today());
+ $('#panel').innerHTML=`<div class="ph"><button class="x" data-close>Close</button></div><h3>Share the schedule</h3>
+<p class="mut hint">Makes a copy of the Comms story schedule to send to others. Stories are grouped by week. A Broadcast video is listed only under the story that uses it. Story notes are left out.</p>
+<div class="grid2"><label class="f"><span>From</span><input type="date" id="shA" value="${iso(m)}"></label><label class="f"><span>To</span><input type="date" id="shB" value="${iso(addD(m,27))}"></label></div>
+<label class="chk"><input type="checkbox" id="shU"> Also list stories that have no date yet</label>
+<div class="pfoot shbtns"><button class="add" id="shPrint">Print or save as PDF</button><button class="ghost" id="shWord">Download Word file</button></div>
+<p class="mut hint">To make a PDF, choose Print, then choose Save as PDF as the printer.</p>`;
+ document.body.classList.add('pop');$('#panel').scrollTop=0}
+function shareRange(){const a=pd($('#shA').value),b=pd($('#shB').value);if(!a||!b){toast('Choose both dates.');return null}if(b<a){toast('The end date is before the start date.');return null}return[a,b,$('#shU').checked]}
+function sharePrint(){const r=shareRange();if(!r)return;const[a,b,u]=r,d=shareData(a,b,u);
+ const tbl=xs=>`<table><thead><tr><th>Date</th><th>Story</th><th>Stage</th><th>Writer</th></tr></thead><tbody>${xs.map(x=>`<tr><td class="pw">${esc(x.when)}</td><td><b>${esc(x.title)}</b>${x.lines.map(l=>`<div class="pl">${esc(l)}</div>`).join('')}</td><td>${esc(x.stage)}</td><td>${esc(x.writer)}</td></tr>`).join('')}</tbody></table>`;
+ $('#printout').innerHTML=`<h1>${shareTitle}</h1><p class="psub">${esc(shareSub(a,b))}</p>${d.weeks.map(w=>`<section><h2>${esc(w.label)} <span>${esc(w.range)} · ${w.items.length} ${w.items.length===1?'story':'stories'}</span></h2>${w.items.length?tbl(w.items):'<p class="pe">Nothing scheduled.</p>'}</section>`).join('')}${u?`<section><h2>No date yet <span>${d.undated.length} ${d.undated.length===1?'story':'stories'}</span></h2>${d.undated.length?tbl(d.undated):'<p class="pe">None.</p>'}</section>`:''}`;
+ const t=document.title;document.title=shareTitle+' '+iso(a)+' to '+iso(b);window.print();document.title=t}
+/* Word file: a minimal .docx built here, so nothing extra has to load. */
+const xq=v=>String(v??'').replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+const crc32=u=>{let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=CRC[(c^u[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0};
+function zipStore(files){const en=new TextEncoder(),parts=[],cd=[];let off=0;
+ const le=(n,b)=>{const a=new Uint8Array(b);for(let i=0;i<b;i++)a[i]=(n>>>(8*i))&255;return a};
+ for(const[name,text]of files){const nm=en.encode(name),data=en.encode(text),c=crc32(data);
+  const head=[le(0x04034b50,4),le(20,2),le(0x0800,2),le(0,2),le(0,2),le(0x21,2),le(c,4),le(data.length,4),le(data.length,4),le(nm.length,2),le(0,2),nm];
+  cd.push([le(0x02014b50,4),le(20,2),le(20,2),le(0x0800,2),le(0,2),le(0,2),le(0x21,2),le(c,4),le(data.length,4),le(data.length,4),le(nm.length,2),le(0,2),le(0,2),le(0,2),le(0,2),le(0,4),le(off,4),nm]);
+  for(const p of head){parts.push(p);off+=p.length}parts.push(data);off+=data.length}
+ let cdl=0;for(const r of cd)for(const p of r){parts.push(p);cdl+=p.length}
+ parts.push(le(0x06054b50,4),le(0,2),le(0,2),le(files.length,2),le(files.length,2),le(cdl,4),le(off,4),le(0,2));
+ return new Blob(parts,{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'})}
+function shareDocx(d,a,b,u){
+ const run=(t,o={})=>`<w:r><w:rPr>${o.b?'<w:b/>':''}${o.c?`<w:color w:val="${o.c}"/>`:''}${o.sz?`<w:sz w:val="${o.sz}"/><w:szCs w:val="${o.sz}"/>`:''}</w:rPr><w:t xml:space="preserve">${xq(t)}</w:t></w:r>`;
+ const para=(runs,o={})=>`<w:p><w:pPr>${o.keep?'<w:keepNext/>':''}<w:spacing w:before="${o.before||0}" w:after="${o.after??0}"/></w:pPr>${runs}</w:p>`;
+ const W4=[1700,4900,1500,1260],brd='<w:tcBorders><w:bottom w:val="single" w:sz="4" w:color="D9DDE0"/></w:tcBorders>';
+ const cell=(i,body,hdr)=>`<w:tc><w:tcPr><w:tcW w:w="${W4[i]}" w:type="dxa"/>${brd}${hdr?'<w:shd w:val="clear" w:color="auto" w:fill="EEF3F5"/>':''}</w:tcPr>${body}</w:tc>`;
+ const row=(cells,hdr)=>`<w:tr>${hdr?'<w:trPr><w:tblHeader/><w:cantSplit/></w:trPr>':'<w:trPr><w:cantSplit/></w:trPr>'}${cells.map((c,i)=>cell(i,c,hdr)).join('')}</w:tr>`;
+ const tbl=xs=>`<w:tbl><w:tblPr><w:tblW w:w="9360" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="60" w:type="dxa"/><w:left w:w="80" w:type="dxa"/><w:bottom w:w="60" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${W4.map(w=>`<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>`+
+  row(['Date','Story','Stage','Writer'].map(h=>para(run(h,{b:1,sz:18,c:'4A5560'}))),1)+
+  xs.map(x=>row([para(run(x.when,{sz:20})),para(run(x.title,{b:1,sz:21}))+x.lines.map(l=>para(run(l,{sz:18,c:'5F6B73'}),{before:30})).join(''),para(run(x.stage,{sz:20})),para(run(x.writer,{sz:20}))])).join('')+'</w:tbl>';
+ const head=(t,s)=>para(run(t,{b:1,sz:26,c:'1F5A6E'})+run('   '+s,{sz:18,c:'687076'}),{before:280,after:100,keep:1});
+ let body=para(run(shareTitle,{b:1,sz:36}),{after:60})+para(run(shareSub(a,b),{sz:20,c:'687076'}),{after:120});
+ for(const w of d.weeks){body+=head(w.label,w.range+' · '+w.items.length+' '+(w.items.length===1?'story':'stories'));body+=w.items.length?tbl(w.items):para(run('Nothing scheduled.',{sz:20,c:'687076'}))}
+ if(u){body+=head('No date yet',d.undated.length+' '+(d.undated.length===1?'story':'stories'));body+=d.undated.length?tbl(d.undated):para(run('None.',{sz:20,c:'687076'}))}
+ const doc=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1080" w:right="1440" w:bottom="1080" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+ const styles=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="Calibri" w:cs="Calibri"/><w:sz w:val="22"/><w:szCs w:val="22"/><w:color w:val="1B1F22"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="264" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults></w:styles>`;
+ return zipStore([
+  ['[Content_Types].xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>'],
+  ['_rels/.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'],
+  ['word/_rels/document.xml.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
+  ['word/document.xml',doc],['word/styles.xml',styles]])}
+function shareWord(){const r=shareRange();if(!r)return;const[a,b,u]=r,blob=shareDocx(shareData(a,b,u),a,b,u);
+ const el=document.createElement('a');el.href=URL.createObjectURL(blob);el.download='Comms schedule '+iso(a)+' to '+iso(b)+'.docx';document.body.appendChild(el);el.click();setTimeout(()=>{URL.revokeObjectURL(el.href);el.remove()},1000);toast('Word file downloaded.')}
 function doBackup(){const out={app:'Publishing Desk',version:1,exported:new Date().toISOString()};COLS.forEach(c=>out[c]=S[c]);
  const blob=new Blob([JSON.stringify(out,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='publishing-desk-backup-'+iso(today())+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);toast('Backup downloaded.')}
 async function doRestore(file){let d;try{d=JSON.parse(await file.text());if(!d||!COLS.some(c=>d[c]&&typeof d[c]==='object'))throw 0}catch(e){toast('That file is not a Publishing Desk backup.');return}
@@ -467,6 +553,9 @@ async function runImport(){const items=pendingImport;pendingImport=null;if(!item
 document.addEventListener('click',e=>{const t=e.target.closest('button,[data-open],[data-gen],a,#scrim,[data-card]');if(!t)return;
  if(t.dataset.gen)return openGen(t.dataset.gen,t.dataset.gid);
  if(t.id==='backup')return doBackup();
+ if(t.id==='shareBtn')return openShare();
+ if(t.id==='shPrint')return sharePrint();
+ if(t.id==='shWord')return shareWord();
  if(t.id==='restoreBtn')return $('#restore').click();
  if(t.id==='aclBtn')return openAccess();
  if(t.id==='doImport')return runImport();
