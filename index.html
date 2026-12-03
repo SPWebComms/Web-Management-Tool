@@ -175,6 +175,18 @@ label.ghost{cursor:pointer;display:inline-flex;align-items:center}
 .foot .ghost{color:var(--ink)}
 .welcome{margin-top:44px;padding:20px 22px;border:1px solid var(--line);border-radius:12px;background:var(--soft)}
 .welcome p{margin:8px 0 0}
+#gate{position:fixed;inset:0;z-index:20;background:var(--bg);overflow-y:auto;padding:calc(48px + env(safe-area-inset-top)) 20px 40px}
+#gate[hidden]{display:none}
+.gbox{max-width:420px;margin:0 auto}
+.gbox h1{font:600 28px/1.15 "Source Serif 4",Georgia,serif;margin:0 0 8px}
+.gbox p{margin:10px 0 0}
+.gbox .f input{font-size:16px}
+.gbox .add{width:100%;margin-top:20px;min-height:46px;font-size:16px}
+.gbox .lnk{display:inline-block}
+.gerr{color:var(--warn);font-size:14px;margin-top:12px;min-height:20px}
+.gbox .row{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:14px}
+.acl li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:15px;overflow-wrap:anywhere}
+.acl .mut{font-size:13px}
 @media(max-width:700px){.strip{grid-template-columns:repeat(2,minmax(0,1fr))}.node{grid-template-columns:1fr}.hub{position:static;margin-bottom:12px}.br{grid-template-columns:1fr;border-left:0;padding-left:0}}
 @media(max-width:600px){#q{width:130px}h2{font-size:28px}.rows li{grid-template-columns:44px minmax(0,1fr);gap:12px}.rows li .pill{grid-column:2;justify-self:start}.when b{font-size:24px}.vids li{grid-template-columns:1fr}.vids .ctl{justify-content:flex-start}.grid2,.grid3{grid-template-columns:1fr}#panel{padding:calc(14px + env(safe-area-inset-top)) 16px 40px}}
 @media(prefers-reduced-motion:reduce){#panel,#scrim{transition:none}}
@@ -184,13 +196,20 @@ label.ghost{cursor:pointer;display:inline-flex;align-items:center}
 <nav id="nav"><a href="#desk" data-v="desk">This week</a><a href="#plan" data-v="plan">Plan</a><a href="#videos" data-v="videos">Videos</a><a href="#site" data-v="site">Site</a><a href="#notes" data-v="notes">Notes</a></nav></header>
 <main id="main"><p class="status">Loading your desk.</p></main>
 <input type="file" id="restore" accept="application/json,.json" hidden>
+<div id="gate"><div class="gbox" id="gbox"><p class="status">Loading.</p></div></div>
 <datalist id="topics"></datalist>
 <div id="scrim"></div><aside id="panel" aria-label="Details"></aside><div id="toast" role="status"></div>
-<script>
+<script type="module">
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
+import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendEmailVerification,sendPasswordResetEmail,signOut,reload} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
+import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,onSnapshot,setDoc,deleteDoc,getDoc,writeBatch} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 {
+/* Shared database settings. These identify the project; they are not passwords. Access is controlled by the database rules. */
+const fbApp=initializeApp({apiKey:"AIzaSyA-0fx_4-GZVWMxykAVNyD6hsvo2sJ8Dts",authDomain:"sp-publishing-desk.firebaseapp.com",projectId:"sp-publishing-desk",storageBucket:"sp-publishing-desk.firebasestorage.app",messagingSenderId:"490786913675",appId:"1:490786913675:web:e01bae7272579347d6c38e"});
+const auth=getAuth(fbApp);
+let fs;try{fs=initializeFirestore(fbApp,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})})}catch(e){fs=initializeFirestore(fbApp,{})}
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const KEY='publishing-desk-v1';
 const COLS=['stories','videos','candidates','notes','boards','cards','events','homepage','projects'];
 const blank=()=>Object.fromEntries(COLS.map(c=>[c,{}]));
 let S=blank();
@@ -209,11 +228,14 @@ const match=(...f)=>!qtext||f.join(' ').toLowerCase().includes(qtext);
 const newId=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2600)}
 
-/* Storage: everything lives in this browser on this device. */
-function readStore(){const o=blank();try{const raw=localStorage.getItem(KEY);if(raw){const d=JSON.parse(raw);COLS.forEach(c=>{if(d&&d[c]&&typeof d[c]==='object')o[c]=d[c]})}}catch(e){}return o}
-function persist(){try{localStorage.setItem(KEY,JSON.stringify(S));return true}catch(e){toast('Could not save. This device may be out of storage space. Remove some board images and try again.');return false}}
-function save(){persist()}
-function remove(c,id){delete S[c][id];persist()}
+/* Storage: one shared database. Each item is one document. save() writes every item that changed since the database last reported it. */
+const stable=v=>Array.isArray(v)?'['+v.map(stable).join(',')+']':v&&typeof v==='object'?'{'+Object.keys(v).filter(k=>v[k]!==undefined).sort().map(k=>JSON.stringify(k)+':'+stable(v[k])).join(',')+'}':JSON.stringify(v===undefined?null:v);
+let synced={},me=null,acl={members:[],admins:[]},unsubs=[];
+const isAdmin=()=>!!me&&(acl.admins||[]).includes(me);
+function saveErr(e){toast(e&&e.code==='permission-denied'?'You no longer have access to this desk.':'Could not save ('+((e&&e.code)||'error')+'). Check your connection.')}
+function save(){if(!me)return;for(const c of COLS)for(const id in S[c]){const k=c+'/'+id,j=stable(S[c][id]);if(synced[k]===j)continue;if(j.length>1000000){toast('That item is too large to save. Remove an image from it.');continue}synced[k]=j;setDoc(doc(fs,c,id),JSON.parse(j)).catch(saveErr)}}
+function persist(){save();return true}
+function remove(c,id){delete S[c][id];delete synced[c+'/'+id];if(me)deleteDoc(doc(fs,c,id)).catch(saveErr)}
 
 const STAGES=[['Idea','plan'],['Waiting on draft','wait'],['Editing','prog'],['Proofing','prog'],['Translation','prog'],['In WordPress','wp'],['Published','pub']];
 function legacyStage(s){const st=s.steps||{};if(s.flag==='On hold')return 'On hold';if(st.pub)return 'Published';if(st.wp)return 'In WordPress';if(st.trans)return 'Translation';if(st.proof)return 'Proofing';if(st.edit||st.draft)return 'Editing';if(s.flag==='Awaiting draft'||s.date)return 'Waiting on draft';return 'Idea'}
@@ -250,7 +272,7 @@ function rDesk(){const t=today(),m0=monday(t);
  const all=list('stories').filter(s=>match(s.title,s.writer,s.topic,s.notes));
  const inW=(s,a)=>{const d=pd(s.date);return d&&d>=a&&d<addD(a,7)};
  let h='';
- if(!Object.keys(S.stories).length&&!Object.keys(S.events).length&&!qtext)h+=`<div class="welcome"><h3>Welcome to your Publishing Desk</h3><p>Press <b>New story</b> to add your first story. Give it a publish date and it appears in This week, Next week and the ten-week plan.</p><p class="mut">Everything you enter is saved in this browser on this device. Nothing is sent to a server. Use <b>Back up</b> at the bottom of any page to keep a copy or move your desk to another device.</p></div>`;
+ if(!Object.keys(S.stories).length&&!Object.keys(S.events).length&&!qtext)h+=`<div class="welcome"><h3>Welcome to your Publishing Desk</h3><p>Press <b>New story</b> to add your first story. Give it a publish date and it appears in This week, Next week and the ten-week plan.</p><p class="mut">Everything here is shared with the people on the access list, and their changes appear for you as they make them.</p></div>`;
  const att=all.filter(s=>{const g=stage(s);if(g.label==='On hold'||g.i>=6)return false;const d=pd(s.date),nd=pd(s.nextDue);
   if(d&&!s.tentative&&(d-t)/864e5<=3&&g.i<5)return true;if(needsTrans(s))return true;if(nd&&s.next&&(nd-t)/864e5<=1)return true;if(hot(s)&&(!d||d>=m0||triActive(s)))return true;return false}).sort(byDate);
  const wev=evList().filter(e=>evIn(e,m0,addD(m0,6))||(hot(e)&&(!evEnd(e)||evEnd(e)>=t||triActive(e)))).sort(evSort);
@@ -366,7 +388,15 @@ function rNotes(){const ns=list('notes').filter(n=>match(n.title,n.category,n.wi
  for(const k of ks)h+=`<div class="grp"><h3>${esc(k)}</h3><ul class="notes">${G[k].map(n=>`<li class="${n.done?'done':''}"><input type="checkbox" data-nd="${esc(n.id)}" ${n.done?'checked':''} aria-label="Done"><div class="nt"><b>${esc(n.title)}</b>${n.window?` <span class="mut">· ${esc(n.window)}</span>`:''}${n.notes?`<div class="mut">${esc(n.notes)}</div>`:''}</div><button class="lnk" data-ndel="${esc(n.id)}" style="margin-left:auto;min-height:0;padding:0;font-size:13px">Delete</button></li>`).join('')}</ul></div>`;
  h+=`<form class="addn" id="addn"><input id="nt" placeholder="Add a note" aria-label="New note"><select id="nc" aria-label="Category">${NC.map(c=>`<option>${c}</option>`).join('')}</select><button>Add</button></form>`;
  return h+'</section>'}
-function foot(){return `<div class="foot"><p>Your desk is saved in this browser on this device. Back it up now and then, and use Restore to move it to another device or browser.</p><button class="ghost" id="backup">Back up</button><button class="ghost" id="restoreBtn">Restore</button></div>`}
+function foot(){return `<div class="foot"><p>Signed in as ${esc(me||'')}. Changes are shared with everyone on the access list.</p>${isAdmin()?'<button class="ghost" id="aclBtn">Manage access</button><button class="ghost" id="restoreBtn">Import</button>':''}<button class="ghost" id="backup">Back up</button><button class="ghost" id="signout">Sign out</button></div>`}
+function openAccess(){openId=null;gen=null;openCard=null;openBoard=null;delArm=false;const ad=acl.admins||[],mem=(acl.members||[]).filter(e=>!ad.includes(e));
+ const row=(e,r)=>`<li><span>${esc(e)} <span class="mut">${r}</span></span>${e===me?'<span class="mut">You</span>':`<button class="lnk" data-aclrm="${esc(e)}">Remove</button>`}</li>`;
+ $('#panel').innerHTML=`<div class="ph"><button class="x" data-close>Close</button></div><h3>Who can use this desk</h3>
+<p class="mut hint">Add a coworker's email address here, then send them the desk's web address. They create an account with that address, confirm it from the email they receive, and the desk opens for them. Administrators can also manage this list and import backups.</p>
+<ul class="acl" style="margin-top:14px">${ad.map(e=>row(e,'Administrator')).join('')}${mem.map(e=>row(e,'')).join('')}</ul>
+<form class="addn" id="acladd"><input id="aclEmail" type="email" placeholder="coworker@example.org" aria-label="Email address to add"><select id="aclRole" aria-label="Role"><option value="m">Member</option><option value="a">Administrator</option></select><button>Add</button></form>`;
+ document.body.classList.add('pop')}
+async function saveAcl(next){try{await setDoc(doc(fs,'config','access'),next);acl=next;openAccess()}catch(e){toast('Could not update the access list ('+((e&&e.code)||'error')+').')}}
 function render(){
  document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===(view==='boards'||view==='map'?'plan':view)));
  if(!loaded)return;
@@ -415,25 +445,33 @@ function openBoardPanel(id){const b=S.boards[id];if(!b)return;openId=null;gen=nu
  document.body.classList.add('pop')}
 function nextSpot(){const n=list('cards').filter(c=>c.board===curBoard).length;return{x:Math.round(cScroll.x+30+(n%4)*26),y:Math.round(cScroll.y+30+(n%4)*26)}}
 function addCard(kind,extra={}){if(!curBoard)return null;const id=newId('c');S.cards[id]={board:curBoard,kind,text:'',url:'',...nextSpot(),...extra};save();return id}
-/* Images are shrunk to at most 1200 pixels wide and stored with the board, so they stay small enough for the browser's storage. */
-function shrink(file){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const k=Math.min(1,1200/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.8))};im.onerror=()=>{URL.revokeObjectURL(u);no()};im.src=u})}
+/* Images are shrunk to at most 1000 pixels and stored in the card, which keeps each card under the database's size limit. */
+function shrink(file){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const k=Math.min(1,1000/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.75))};im.onerror=()=>{URL.revokeObjectURL(u);no()};im.src=u})}
 async function uploadImage(file){if(!/^image\/(png|jpeg|gif|webp)$/.test(file.type)){toast('Use a PNG, JPEG, GIF or WebP image.');return}
- try{const img=await shrink(file);const id=addCard('image',{img});if(!persist()){remove('cards',id)}render()}catch(e){toast('Could not read that image.')}}
+ try{const img=await shrink(file);addCard('image',{img});render()}catch(e){toast('Could not read that image.')}}
 function cardToStory(cid){const c=S.cards[cid];if(!c)return;const b=S.boards[c.board]||{};
  const first=String(c.text||'').split('\n').map(x=>x.trim()).find(Boolean)||(c.kind==='image'?'Story from board image':'New story');
  const id=newId('s');S.stories[id]={title:first.slice(0,90),date:'',writer:'',topic:b.name||'',notes:[String(c.text||'').trim(),okUrl(c.url)?c.url.trim():'','Made from the '+(b.name||'')+' board.'].filter(Boolean).join('\n\n'),steps:{}};
  c.storyId=id;save();toast('Added to Ideas as an unscheduled story.');render();openStory(id)}
 function doBackup(){const out={app:'Publishing Desk',version:1,exported:new Date().toISOString()};COLS.forEach(c=>out[c]=S[c]);
  const blob=new Blob([JSON.stringify(out,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='publishing-desk-backup-'+iso(today())+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);toast('Backup downloaded.')}
-async function doRestore(file){try{const d=JSON.parse(await file.text());if(!d||!COLS.some(c=>d[c]&&typeof d[c]==='object'))throw 0;
-  const n=Object.keys(d.stories||{}).length;
-  if(!confirm('Replace everything on this desk with the backup? It has '+n+' '+(n===1?'story':'stories')+'. What is on the desk now will be lost unless you back it up first.'))return;
-  const o=blank();COLS.forEach(c=>{if(d[c]&&typeof d[c]==='object')o[c]=d[c]});S=o;if(persist()){toast('Backup restored.')}closePanel()}
- catch(e){toast('That file is not a Publishing Desk backup.')}}
+async function doRestore(file){let d;try{d=JSON.parse(await file.text());if(!d||!COLS.some(c=>d[c]&&typeof d[c]==='object'))throw 0}catch(e){toast('That file is not a Publishing Desk backup.');return}
+ const items=[];COLS.forEach(c=>{if(d[c]&&typeof d[c]==='object')for(const id in d[c])items.push([c,id,d[c][id]])});
+ pendingImport=items;openId=null;gen=null;openCard=null;openBoard=null;
+ $('#panel').innerHTML=`<div class="ph"><button class="x" data-close>Close</button></div><h3>Import a backup</h3><p>This file has ${items.length} items. Importing adds them to the shared desk. Items already on the desk with the same ID are replaced, and nothing else is removed.</p><div class="pfoot"><button class="add" id="doImport">Import ${items.length} items</button></div>`;document.body.classList.add('pop')}
+let pendingImport=null;
+async function runImport(){const items=pendingImport;pendingImport=null;if(!items)return;closePanel();
+ toast('Importing '+items.length+' items.');
+ try{for(let i=0;i<items.length;i+=400){const b=writeBatch(fs);items.slice(i,i+400).forEach(([c,id,v])=>b.set(doc(fs,c,id),JSON.parse(stable(v))));await b.commit()}toast('Imported '+items.length+' items.')}
+ catch(e){toast('The import stopped ('+((e&&e.code)||'error')+'). Items already written were kept.')}}
 document.addEventListener('click',e=>{const t=e.target.closest('button,[data-open],[data-gen],a,#scrim,[data-card]');if(!t)return;
  if(t.dataset.gen)return openGen(t.dataset.gen,t.dataset.gid);
  if(t.id==='backup')return doBackup();
  if(t.id==='restoreBtn')return $('#restore').click();
+ if(t.id==='aclBtn')return openAccess();
+ if(t.id==='doImport')return runImport();
+ if(t.id==='signout'){signOut(auth);return}
+ if(t.dataset.aclrm){const e=t.dataset.aclrm;if(!delArm){delArm=true;t.textContent='Click again to remove';return}delArm=false;return saveAcl({admins:(acl.admins||[]).filter(x=>x!==e),members:(acl.members||[]).filter(x=>x!==e)})}
  if(t.id==='inst'){if(installEvt){installEvt.prompt();installEvt.userChoice.finally(()=>{installEvt=null;t.hidden=true})}return}
  if(t.dataset.newev){const id=newId('e');S.events[id]={kind:t.dataset.newev,title:t.dataset.newev==='placement'?'New placement':'New event',start:iso(today()),end:'',label:'',notes:'',tentative:false};save();render();openGen('events',id);const f=$('#panel [data-g=title]');f.focus();f.select();return}
  if(t.dataset.newvid!==undefined){const id=newId('v');S.videos[id]={title:'New video',status:'Planned',dates:'',crew:'',topic:'',deliverables:'',notes:'',web:''};save();render();openGen('videos',id);const f=$('#panel [data-g=title]');f.focus();f.select();return}
@@ -451,7 +489,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button,[data-ope
  if(t.dataset.cstory){if(openCard)document.body.classList.remove('pop');openCard=null;return cardToStory(t.dataset.cstory)}
  if(t.dataset.cdel!==undefined&&openCard){if(!delArm){delArm=true;t.textContent='Click again to delete this card';return}remove('cards',openCard);toast('Card deleted.');return closePanel()}
  if(t.dataset.bdel!==undefined&&openBoard){if(!delArm){delArm=true;t.textContent='Click again to delete the board and all its cards';return}
-  list('cards').filter(c=>c.board===openBoard).forEach(c=>delete S.cards[c.id]);remove('boards',openBoard);curBoard=null;toast('Board deleted.');return closePanel()}
+  list('cards').filter(c=>c.board===openBoard).forEach(c=>remove('cards',c.id));remove('boards',openBoard);curBoard=null;toast('Board deleted.');return closePanel()}
  if(t.dataset.ndel){remove('notes',t.dataset.ndel);return render()}
  if(t.id==='scrim'||t.dataset.close!==undefined)return closePanel();
  if(t.dataset.open)return openStory(t.dataset.open);
@@ -478,7 +516,9 @@ document.addEventListener('change',e=>{const t=e.target;
   save();if(f==='stage'||f==='tentative'||f==='videoId'||f==='topic'){const y=$('#panel').scrollTop;openStory(openId);$('#panel').scrollTop=y}return render()}
  if(t.dataset.vs){S.videos[t.dataset.vs].status=t.value;save();return render()}
  if(t.dataset.nd){S.notes[t.dataset.nd].done=t.checked;save();return render()}});
-document.addEventListener('submit',e=>{if(e.target.id==='doclink'){e.preventDefault();const u=$('#dlurl').value.trim();if(!okUrl(u)){toast('Paste a link that starts with https://');return}
+document.addEventListener('submit',e=>{if(e.target.id==='acladd'){e.preventDefault();const v=$('#aclEmail').value.trim().toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)){toast('Enter a full email address.');return}
+  const a=new Set(acl.admins||[]),m=new Set(acl.members||[]);m.add(v);if($('#aclRole').value==='a')a.add(v);return saveAcl({admins:[...a],members:[...m]})}
+ if(e.target.id==='doclink'){e.preventDefault();const u=$('#dlurl').value.trim();if(!okUrl(u)){toast('Paste a link that starts with https://');return}
   let nm=$('#dlname').value.trim();if(!nm){try{const p=new URL(u);nm=p.hostname.replace(/^www\./,'')}catch(x){nm='Linked document'}}addDoc(nm,u);return}
  if(e.target.id==='addn'){e.preventDefault();const v=$('#nt').value.trim();if(!v)return;const id=newId('n');S.notes[id]={title:v,category:$('#nc').value,window:'',notes:'',done:false};save();render();$('#nt')?.focus()}});
 document.addEventListener('toggle',e=>{if(e.target.classList&&e.target.classList.contains('more'))moreOpen=e.target.open},true);
@@ -503,14 +543,47 @@ document.addEventListener('paste',e=>{if(view!=='boards'||!curBoard||e.target.cl
  if(okUrl(txt)&&!/\s/.test(txt))addCard('link',{url:txt,text:''});else addCard('note',{text:txt});render()});
 function route(){const h=location.hash.slice(1);const al={ideas:'plan',dates:'site'};view=al[h]||(['desk','plan','boards','videos','map','site','notes'].includes(h)?h:'desk');render();window.scrollTo(0,0)}
 window.addEventListener('hashchange',route);
-/* Another tab or window of the desk saved a change: pick it up. */
-window.addEventListener('storage',e=>{if(e.key!==KEY)return;S=readStore();if(!document.activeElement?.closest?.('#panel,.addn,#q'))render()});
 new MutationObserver(()=>{const p=$('#panel');if(p.firstChild&&!p.querySelector('.donebar'))p.insertAdjacentHTML('beforeend','<div class="donebar"><button class="add" data-close>Done</button></div>')}).observe($('#panel'),{childList:true});
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;$('#inst').hidden=false});
 window.addEventListener('appinstalled',()=>{installEvt=null;$('#inst').hidden=true});
 const td=today();$('#today').textContent=W[td.getDay()]+', '+fmt(td)+', '+td.getFullYear();
-S=readStore();loaded=true;route();
-try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+route();
+/* Sign-in screens. */
+const OWNER='camiller@samaritan.org';
+const gate=$('#gate'),gbox=$('#gbox');
+let gmode='in',gmsg='';
+const showGate=h=>{gbox.innerHTML=h;gate.hidden=false};
+function gateForm(){const t={in:['Sign in','Sign in to the shared Publishing Desk.','Sign in'],up:['Create your account','Use the email address your administrator added to the access list.','Create account'],reset:['Reset your password','Enter your email address and we will send a link to choose a new password.','Send reset link']}[gmode];
+ showGate(`<h1>${t[0]}</h1><p class="mut">${t[1]}</p><form id="gform"><label class="f"><span>Email</span><input id="gemail" type="email" autocomplete="email" required></label>${gmode==='reset'?'':`<label class="f"><span>Password</span><input id="gpass" type="password" autocomplete="${gmode==='up'?'new-password':'current-password'}" minlength="8" required></label>`}<button class="add">${t[2]}</button></form><p class="gerr" id="gerr">${esc(gmsg)}</p><div class="row">${gmode!=='in'?'<button class="lnk" data-gm="in">Sign in instead</button>':''}${gmode!=='up'?'<button class="lnk" data-gm="up">Create an account</button>':''}${gmode!=='reset'?'<button class="lnk" data-gm="reset">Forgot password</button>':''}</div>`);gmsg=''}
+const authMsg=e=>({'auth/invalid-credential':'That email and password do not match.','auth/wrong-password':'That email and password do not match.','auth/user-not-found':'No account uses that email. Create an account first.','auth/email-already-in-use':'An account already uses that email. Sign in instead.','auth/weak-password':'Use a password of at least 8 characters.','auth/invalid-email':'Enter a full email address.','auth/too-many-requests':'Too many tries. Wait a few minutes and try again.','auth/network-request-failed':'No connection. Check your internet and try again.'}[e&&e.code]||'Something went wrong ('+((e&&e.code)||'error')+').');
+gate.addEventListener('click',e=>{const b=e.target.closest('[data-gm],[data-g2]');if(!b)return;e.preventDefault();
+ if(b.dataset.gm){gmode=b.dataset.gm;return gateForm()}
+ const u=auth.currentUser;
+ if(b.dataset.g2==='resend'&&u)sendEmailVerification(u,{url:location.origin+location.pathname}).then(()=>{$('#gerr').textContent='Sent. Check your inbox and spam folder.'}).catch(x=>{$('#gerr').textContent=authMsg(x)});
+ if(b.dataset.g2==='check'&&u)reload(u).then(()=>u.getIdToken(true)).then(()=>{if(u.emailVerified)enter(u);else $('#gerr').textContent='That address is not confirmed yet. Open the link in the email, then try again.'});
+ if(b.dataset.g2==='out')signOut(auth)});
+gate.addEventListener('submit',async e=>{if(e.target.id!=='gform')return;e.preventDefault();const em=$('#gemail').value.trim(),pw=$('#gpass')?.value||'',er=$('#gerr');er.textContent='';
+ try{if(gmode==='in')await signInWithEmailAndPassword(auth,em,pw);
+  else if(gmode==='up'){const c=await createUserWithEmailAndPassword(auth,em,pw);await sendEmailVerification(c.user,{url:location.origin+location.pathname})}
+  else{await sendPasswordResetEmail(auth,em);gmode='in';gmsg='If an account uses that address, a reset link is on its way. Check your spam folder too.';gateForm()}}
+ catch(x){er.textContent=authMsg(x)}});
+function verifyScreen(u){showGate(`<h1>Confirm your email</h1><p>We sent a link to <b>${esc(u.email)}</b>. Open it, then come back here.</p><p class="mut">If it does not arrive within a few minutes, check your spam or junk folder. Work email systems sometimes hold messages from new senders.</p><button class="add" data-g2="check">I have confirmed it</button><p class="gerr" id="gerr"></p><div class="row"><button class="lnk" data-g2="resend">Send the email again</button><button class="lnk" data-g2="out">Use a different account</button></div>`)}
+function noAccess(){showGate(`<h1>Waiting for access</h1><p>You are signed in as <b>${esc(me)}</b>, but that address is not on this desk's access list yet.</p><p class="mut">Ask the desk's administrator to add this exact address under Manage access. Then reload this page.</p><div class="row"><button class="lnk" data-g2="out">Sign out</button></div>`)}
+function stopSync(){unsubs.forEach(f=>{try{f()}catch(e){}});unsubs=[];S=blank();synced={};loaded=false;Object.keys(got).forEach(k=>delete got[k])}
+const got={};
+async function enter(u){me=String(u.email||'').toLowerCase();showGate('<p class="status">Opening the desk.</p>');
+ let snap;try{snap=await getDoc(doc(fs,'config','access'))}catch(e){
+  if(e&&e.code==='permission-denied'&&me===OWNER){try{await setDoc(doc(fs,'config','access'),{admins:[me],members:[me]});snap=await getDoc(doc(fs,'config','access'))}catch(x){return noAccess()}}
+  else return e&&e.code==='permission-denied'?noAccess():showGate(`<h1>Can't reach the desk</h1><p>${esc((e&&e.code)||'Connection problem')}. Check your connection and reload the page.</p>`)}
+ acl=snap.data()||{admins:[],members:[]};
+ stopSync();
+ unsubs.push(onSnapshot(doc(fs,'config','access'),s=>{acl=s.data()||acl},()=>{stopSync();noAccess()}));
+ for(const c of COLS)unsubs.push(onSnapshot(collection(fs,c),snap=>{
+  snap.docChanges().forEach(ch=>{const id=ch.doc.id,k=c+'/'+id;if(ch.type==='removed'){delete S[c][id];delete synced[k]}else{const d=ch.doc.data();S[c][id]=d;synced[k]=stable(d)}});
+  got[c]=true;if(!loaded&&COLS.every(x=>got[x])){loaded=true;gate.hidden=true;render();return}
+  if(loaded&&!dragging&&!document.activeElement?.closest?.('#panel,.addn,#q'))render()},
+  e=>{if(e&&e.code==='permission-denied'){stopSync();noAccess()}else toast('Lost the connection to the desk ('+((e&&e.code)||'error')+').')}))}
+onAuthStateChanged(auth,u=>{if(!u){me=null;stopSync();gmode='in';return gateForm()}if(!u.emailVerified)return verifyScreen(u);enter(u)});
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script></body></html>
