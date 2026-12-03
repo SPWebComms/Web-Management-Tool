@@ -1,13 +1,13 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Publishing Desk</title>
+<title>SP Web Management Desk</title>
 <meta name="description" content="A planning desk for a web publishing schedule: stories, videos, events and site placements.">
 <meta name="theme-color" content="#1f5a6e">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Desk">
+<meta name="apple-mobile-web-app-title" content="SP Web Desk">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
 <style>
@@ -211,7 +211,7 @@ label.ghost{cursor:pointer;display:inline-flex;align-items:center}
 }
 @media(prefers-reduced-motion:reduce){#panel,#scrim{transition:none}}
 </style></head><body>
-<header class="top"><div class="bar"><h1 class="brand">Publishing Desk</h1><span class="today" id="today"></span>
+<header class="top"><div class="bar"><h1 class="brand">SP Web Management Desk</h1><span class="today" id="today"></span>
 <div class="tools"><input id="q" type="search" placeholder="Search" aria-label="Search"><button class="ghost" id="inst" hidden>Install</button><button class="add" id="add">New story</button></div></div>
 <nav id="nav"><a href="#desk" data-v="desk">This week</a><a href="#plan" data-v="plan">Plan</a><a href="#videos" data-v="videos">Videos</a><a href="#site" data-v="site">Site</a><a href="#notes" data-v="notes">Notes</a></nav></header>
 <main id="main"><p class="status">Loading your desk.</p></main>
@@ -293,7 +293,7 @@ function rDesk(){const t=today(),m0=monday(t);
  const all=list('stories').filter(s=>match(s.title,s.writer,s.topic,s.notes));
  const inW=(s,a)=>{const d=pd(s.date);return d&&d>=a&&d<addD(a,7)};
  let h='';
- if(!Object.keys(S.stories).length&&!Object.keys(S.events).length&&!qtext)h+=`<div class="welcome"><h3>Welcome to your Publishing Desk</h3><p>Press <b>New story</b> to add your first story. Give it a publish date and it appears in This week, Next week and the ten-week plan.</p><p class="mut">Everything here is shared with the people on the access list, and their changes appear for you as they make them.</p></div>`;
+ if(!Object.keys(S.stories).length&&!Object.keys(S.events).length&&!qtext)h+=`<div class="welcome"><h3>Welcome to your SP Web Management Desk</h3><p>Press <b>New story</b> to add your first story. Give it a publish date and it appears in This week, Next week and the ten-week plan.</p><p class="mut">Everything here is shared with the people on the access list, and their changes appear for you as they make them.</p></div>`;
  const att=all.filter(s=>{const g=stage(s);if(g.label==='On hold'||g.i>=6)return false;const d=pd(s.date),nd=pd(s.nextDue);
   if(d&&!s.tentative&&(d-t)/864e5<=3&&g.i<5)return true;if(needsTrans(s))return true;if(nd&&s.next&&(nd-t)/864e5<=1)return true;if(hot(s)&&(!d||d>=m0||triActive(s)))return true;return false}).sort(byDate);
  const wev=evList().filter(e=>evIn(e,m0,addD(m0,6))||(hot(e)&&(!evEnd(e)||evEnd(e)>=t||triActive(e)))).sort(evSort);
@@ -539,9 +539,9 @@ function shareDocx(d,a,b,u){
   ['word/document.xml',doc],['word/styles.xml',styles]])}
 function shareWord(){const r=shareRange();if(!r)return;const[a,b,u]=r,blob=shareDocx(shareData(a,b,u),a,b,u);
  const el=document.createElement('a');el.href=URL.createObjectURL(blob);el.download='Comms schedule '+iso(a)+' to '+iso(b)+'.docx';document.body.appendChild(el);el.click();setTimeout(()=>{URL.revokeObjectURL(el.href);el.remove()},1000);toast('Word file downloaded.')}
-function doBackup(){const out={app:'Publishing Desk',version:1,exported:new Date().toISOString()};COLS.forEach(c=>out[c]=S[c]);
+function doBackup(){const out={app:'SP Web Management Desk',version:1,exported:new Date().toISOString()};COLS.forEach(c=>out[c]=S[c]);
  const blob=new Blob([JSON.stringify(out,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='publishing-desk-backup-'+iso(today())+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);toast('Backup downloaded.')}
-async function doRestore(file){let d;try{d=JSON.parse(await file.text());if(!d||!COLS.some(c=>d[c]&&typeof d[c]==='object'))throw 0}catch(e){toast('That file is not a Publishing Desk backup.');return}
+async function doRestore(file){let d;try{d=JSON.parse(await file.text());if(!d||!COLS.some(c=>d[c]&&typeof d[c]==='object'))throw 0}catch(e){toast('That file is not an SP Web Management Desk backup.');return}
  const items=[];COLS.forEach(c=>{if(d[c]&&typeof d[c]==='object')for(const id in d[c])items.push([c,id,d[c][id]])});
  pendingImport=items;openId=null;gen=null;openCard=null;openBoard=null;
  $('#panel').innerHTML=`<div class="ph"><button class="x" data-close>Close</button></div><h3>Import a backup</h3><p>This file has ${items.length} items. Importing adds them to the shared desk. Items already on the desk with the same ID are replaced, and nothing else is removed.</p><div class="pfoot"><button class="add" id="doImport">Import ${items.length} items</button></div>`;document.body.classList.add('pop')}
@@ -642,7 +642,7 @@ const OWNER='camiller@samaritan.org';
 const gate=$('#gate'),gbox=$('#gbox');
 let gmode='in',gmsg='';
 const showGate=h=>{gbox.innerHTML=h;gate.hidden=false};
-function gateForm(){const t={in:['Sign in','Sign in to the shared Publishing Desk.','Sign in'],up:['Create your account','Use the email address your administrator added to the access list.','Create account'],reset:['Reset your password','Enter your email address and we will send a link to choose a new password.','Send reset link']}[gmode];
+function gateForm(){const t={in:['Sign in','Sign in to the shared SP Web Management Desk.','Sign in'],up:['Create your account','Use the email address your administrator added to the access list.','Create account'],reset:['Reset your password','Enter your email address and we will send a link to choose a new password.','Send reset link']}[gmode];
  showGate(`<h1>${t[0]}</h1><p class="mut">${t[1]}</p><form id="gform"><label class="f"><span>Email</span><input id="gemail" type="email" autocomplete="email" required></label>${gmode==='reset'?'':`<label class="f"><span>Password</span><input id="gpass" type="password" autocomplete="${gmode==='up'?'new-password':'current-password'}" minlength="8" required></label>`}<button class="add">${t[2]}</button></form><p class="gerr" id="gerr">${esc(gmsg)}</p><div class="row">${gmode!=='in'?'<button class="lnk" data-gm="in">Sign in instead</button>':''}${gmode!=='up'?'<button class="lnk" data-gm="up">Create an account</button>':''}${gmode!=='reset'?'<button class="lnk" data-gm="reset">Forgot password</button>':''}</div>`);gmsg=''}
 const authMsg=e=>({'auth/invalid-credential':'That email and password do not match.','auth/wrong-password':'That email and password do not match.','auth/user-not-found':'No account uses that email. Create an account first.','auth/email-already-in-use':'An account already uses that email. Sign in instead.','auth/weak-password':'Use a password of at least 8 characters.','auth/invalid-email':'Enter a full email address.','auth/too-many-requests':'Too many tries. Wait a few minutes and try again.','auth/network-request-failed':'No connection. Check your internet and try again.'}[e&&e.code]||'Something went wrong ('+((e&&e.code)||'error')+').');
 gate.addEventListener('click',e=>{const b=e.target.closest('[data-gm],[data-g2]');if(!b)return;e.preventDefault();

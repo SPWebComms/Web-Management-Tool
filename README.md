@@ -1,4 +1,4 @@
-# Publishing Desk
+# SP Web Management Desk
 
 A shared planning desk for the web publishing schedule: stories, videos, events, site placements, boards and notes. Everyone on the access list sees the same data, and changes appear for others as they are made.
 

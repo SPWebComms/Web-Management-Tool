@@ -1,6 +1,6 @@
 {
-  "name": "Publishing Desk",
-  "short_name": "Desk",
+  "name": "SP Web Management Desk",
+  "short_name": "SP Web Desk",
   "description": "A planning desk for a web publishing schedule: stories, videos, events and site placements.",
   "start_url": "./",
   "scope": "./",
