@@ -22,7 +22,7 @@ button{cursor:pointer}
 .bar{max-width:880px;margin:0 auto;padding:14px max(4vw,16px) 0;display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 18px}
 .brand{font:600 22px/1.1 "Source Serif 4",Georgia,serif;margin:0}
 .today{color:var(--mut);font-size:14px}
-.tools{margin-left:auto;display:flex;gap:8px}
+.tools{margin-left:auto;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
 #q{width:180px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:16px}
 .add{border:0;background:var(--acc);color:var(--bg);border-radius:8px;padding:8px 14px;font-weight:600;min-height:40px}
 nav{max-width:880px;margin:0 auto;padding:6px max(4vw,16px) 0;display:flex;gap:4px;overflow-x:auto}
@@ -189,27 +189,17 @@ label.ghost{cursor:pointer;display:inline-flex;align-items:center}
 .acl .mut{font-size:13px}
 @media(max-width:700px){.strip{grid-template-columns:repeat(2,minmax(0,1fr))}.node{grid-template-columns:1fr}.hub{position:static;margin-bottom:12px}.br{grid-template-columns:1fr;border-left:0;padding-left:0}}
 @media(max-width:600px){#q{width:130px}h2{font-size:28px}.rows li{grid-template-columns:44px minmax(0,1fr);gap:12px}.rows li .pill{grid-column:2;justify-self:start}.when b{font-size:24px}.vids li{grid-template-columns:1fr}.vids .ctl{justify-content:flex-start}.grid2,.grid3{grid-template-columns:1fr}#panel{padding:calc(14px + env(safe-area-inset-top)) 16px 40px}}
-#printout{display:none}
 .chk{display:flex;gap:10px;align-items:center;margin-top:16px;font-size:15px}.chk input{width:18px;height:18px}
 .shbtns{display:flex;flex-wrap:wrap;gap:10px}
-@media print{@page{size:letter;margin:1in}
- body>*:not(#printout){display:none!important}
- body{background:#fff;color:#000}
- #printout{display:block;-webkit-print-color-adjust:exact;print-color-adjust:exact;color:#000;background:#fff;font:12pt/1.15 Garamond,"EB Garamond","Times New Roman",serif}
- #printout p{margin:0}
- #printout p.rl{border-bottom:.75pt solid #000;padding-bottom:1pt}
- #printout a{color:#156082}
-}
 @media(prefers-reduced-motion:reduce){#panel,#scrim{transition:none}}
 </style></head><body>
 <header class="top"><div class="bar"><h1 class="brand">SP Web Management Desk</h1><span class="today" id="today"></span>
-<div class="tools"><input id="q" type="search" placeholder="Search" aria-label="Search"><button class="ghost" id="inst" hidden>Install</button><button class="add" id="add">New story</button></div></div>
+<div class="tools"><input id="q" type="search" placeholder="Search" aria-label="Search"><button class="ghost" id="inst" hidden>Install</button><button class="ghost" id="dlTop">Download</button><button class="add" id="add">New story</button></div></div>
 <nav id="nav"><a href="#desk" data-v="desk">This week</a><a href="#plan" data-v="plan">Plan</a><a href="#videos" data-v="videos">Videos</a><a href="#site" data-v="site">Site</a><a href="#notes" data-v="notes">Notes</a></nav></header>
 <main id="main"><p class="status">Loading your desk.</p></main>
 <input type="file" id="restore" accept="application/json,.json" hidden>
 <div id="gate"><div class="gbox" id="gbox"><p class="status">Loading.</p></div></div>
 <datalist id="topics"></datalist>
-<div id="printout"></div>
 <div id="scrim"></div><aside id="panel" aria-label="Details"></aside><div id="toast" role="status"></div>
 <script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
@@ -400,7 +390,7 @@ function rNotes(){const ns=list('notes').filter(n=>!n.report&&match(n.title,n.ca
  for(const k of ks)h+=`<div class="grp"><h3>${esc(k)}</h3><ul class="notes">${G[k].map(n=>`<li class="${n.done?'done':''}"><input type="checkbox" data-nd="${esc(n.id)}" ${n.done?'checked':''} aria-label="Done"><div class="nt"><b>${esc(n.title)}</b>${n.window?` <span class="mut">· ${esc(n.window)}</span>`:''}${n.notes?`<div class="mut">${esc(n.notes)}</div>`:''}</div><button class="lnk" data-ndel="${esc(n.id)}" style="margin-left:auto;min-height:0;padding:0;font-size:13px">Delete</button></li>`).join('')}</ul></div>`;
  h+=`<form class="addn" id="addn"><input id="nt" placeholder="Add a note" aria-label="New note"><select id="nc" aria-label="Category">${NC.map(c=>`<option>${c}</option>`).join('')}</select><button>Add</button></form>`;
  return h+'</section>'}
-function foot(){return `<div class="foot"><p>Signed in as ${esc(me||'')}. Changes are shared with everyone on the access list.</p>${isAdmin()?'<button class="ghost" id="aclBtn">Manage access</button><button class="ghost" id="restoreBtn">Import</button>':''}<button class="ghost" id="shareBtn">Download Schedule</button><button class="ghost" id="backup">Back up</button><button class="ghost" id="signout">Sign out</button></div>`}
+function foot(){return `<div class="foot"><p>Signed in as ${esc(me||'')}. Changes are shared with everyone on the access list.</p>${isAdmin()?'<button class="ghost" id="aclBtn">Manage access</button><button class="ghost" id="restoreBtn">Import</button>':''}<button class="ghost" id="shareBtn">Download</button><button class="ghost" id="backup">Back up</button><button class="ghost" id="signout">Sign out</button></div>`}
 function openAccess(){openId=null;gen=null;openCard=null;openBoard=null;delArm=false;const ad=acl.admins||[],mem=(acl.members||[]).filter(e=>!ad.includes(e));
  const row=(e,r)=>`<li><span>${esc(e)} <span class="mut">${r}</span></span>${e===me?'<span class="mut">You</span>':`<button class="lnk" data-aclrm="${esc(e)}">Remove</button>`}</li>`;
  $('#panel').innerHTML=`<div class="ph"><button class="x" data-close>Close</button></div><h3>Who can use this desk</h3>
@@ -543,22 +533,16 @@ function reportBlocks(rd,thru){const B=[],P=(t,o={})=>B.push({k:'p',runs:[{t,...
 const reportName=d=>M[d.getMonth()].toUpperCase()+d.getDate()+'-'+String(d.getFullYear()).slice(2)+'Webupdate';
 function openShare(){openId=null;gen=null;openCard=null;openBoard=null;delArm=false;const t0=today();
  $('#panel').innerHTML=`<div class="ph"><button class="x" data-close>Close</button></div><h3>Web update</h3>
+<div class="shbtns" style="margin-top:12px"><button class="add" data-dl>Download</button></div>
 <p class="mut hint">Makes the weekly Web Publishing Schedule. Publishing Schedule lists the stories dated in the week of the report date. Next Week &amp; Beyond lists later stories through the end date, with a blank line between weeks; stories whose date note is not a specific date, such as Early Feb, come last. Ongoing lists projects from the Site page that are not paused. Current Videos on Home Screen lists the home page videos from the Site page.</p>
 <div class="grid2"><label class="f"><span>Report date</span><input type="date" id="shA" value="${iso(t0)}"></label><label class="f"><span>Next Week &amp; Beyond runs through</span><input type="date" id="shB" value="${iso(addD(monday(t0),90))}"></label></div>
 <label class="f"><span>After the home screen videos</span><textarea id="shAfter" rows="4">${esc(rptText('after'))}</textarea></label>
 <label class="f"><span>General updates and future content</span><textarea id="shGen" rows="16">${esc(rptText('general'))}</textarea></label>
 <p class="mut hint">In these two boxes, start a line with # and a space for a bold, underlined heading. Put ** on both sides of words to make them bold, or !! on both sides to make them red. A line of three hyphens (---) adds a blank line with a rule under it. The text is shared with everyone on the desk and stays here for next week.</p>
-<div class="pfoot shbtns"><button class="add" id="shWord">Download Word file</button><button class="ghost" id="shPrint">Print or save as PDF</button></div>
-<p class="mut hint">To make a PDF, choose Print, then choose Save as PDF as the printer.</p>`;
+<div class="pfoot shbtns"><button class="add" data-dl>Download</button></div>`;
  document.body.classList.add('pop');$('#panel').scrollTop=0}
 function rptSave(f,v){if(!S.notes[RPT])S.notes[RPT]={report:true,title:'Web update text',after:RPT_AFTER,general:RPT_GEN};S.notes[RPT][f]=v;clearTimeout(rptSave.h);rptSave.h=setTimeout(save,600)}
 function shareRange(){const a=pd($('#shA').value),b=pd($('#shB').value);if(!a||!b){toast('Choose both dates.');return null}if(b<monday(a)){toast('The end date is before the report week.');return null}return[a,b]}
-/* Consecutive ruled paragraphs share one rule under the last of them, as in Word. */
-function sharePrint(){const r=shareRange();if(!r)return;const[a,b]=r,B=reportBlocks(a,b);
- $('#printout').innerHTML=B.map((x,i)=>{const rl=x.rule&&!(B[i+1]&&B[i+1].rule);
-  const inner=x.k==='blank'?'&nbsp;':x.runs.map(r=>{let h=esc(r.t);if(r.u)h=`<u>${h}</u>`;if(r.b)h=`<b>${h}</b>`;if(r.c&&!r.link)h=`<span style="color:#${r.c}">${h}</span>`;if(r.link)h=`<a href="${esc(r.link)}">${h}</a>`;return h}).join('');
-  return `<p${rl?' class="rl"':''}>${x.k!=='blank'&&!x.runs.some(r=>String(r.t).trim())?'&nbsp;':inner}</p>`}).join('');
- const t=document.title;document.title=reportName(a);window.print();document.title=t}
 /* Word file: a minimal .docx built here, so nothing extra has to load. */
 const xq=v=>String(v??'').replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
@@ -601,9 +585,8 @@ async function runImport(){const items=pendingImport;pendingImport=null;if(!item
 document.addEventListener('click',e=>{const t=e.target.closest('button,[data-open],[data-gen],a,#scrim,[data-card]');if(!t)return;
  if(t.dataset.gen)return openGen(t.dataset.gen,t.dataset.gid);
  if(t.id==='backup')return doBackup();
- if(t.id==='shareBtn')return openShare();
- if(t.id==='shPrint')return sharePrint();
- if(t.id==='shWord')return shareWord();
+ if(t.id==='shareBtn'||t.id==='dlTop')return openShare();
+ if(t.dataset.dl!==undefined)return shareWord();
  if(t.id==='restoreBtn')return $('#restore').click();
  if(t.id==='aclBtn')return openAccess();
  if(t.id==='doImport')return runImport();
