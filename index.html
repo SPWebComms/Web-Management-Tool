@@ -192,22 +192,13 @@ label.ghost{cursor:pointer;display:inline-flex;align-items:center}
 #printout{display:none}
 .chk{display:flex;gap:10px;align-items:center;margin-top:16px;font-size:15px}.chk input{width:18px;height:18px}
 .shbtns{display:flex;flex-wrap:wrap;gap:10px}
-@media print{@page{margin:0.6in}
+@media print{@page{size:letter;margin:1in}
  body>*:not(#printout){display:none!important}
- body{background:#fff;color:#1b1f22}
- #printout{display:block;-webkit-print-color-adjust:exact;print-color-adjust:exact;color:#1b1f22;background:#fff;font:10.5pt/1.4 Inter,system-ui,sans-serif}
- #printout h1{font:600 20pt/1.15 "Source Serif 4",Georgia,serif;margin:0}
- #printout .psub{color:#687076;margin:4px 0 0;font-size:10pt}
- #printout section{margin-top:18pt}
- #printout h2{font:600 13pt/1.2 "Source Serif 4",Georgia,serif;color:#1f5a6e;margin:0 0 6pt;break-after:avoid}
- #printout h2 span{font:400 9pt Inter,system-ui,sans-serif;color:#687076;margin-left:8px}
- #printout table{width:100%;border-collapse:collapse;table-layout:fixed}
- #printout th{text-align:left;font-size:8.5pt;font-weight:600;color:#4a5560;background:#eef3f5;padding:4pt 6pt}
- #printout th:nth-child(1){width:18%}#printout th:nth-child(3){width:16%}#printout th:nth-child(4){width:14%}
- #printout td{vertical-align:top;padding:5pt 6pt;border-bottom:1px solid #d9dde0}
- #printout tr{break-inside:avoid}
- #printout .pl{color:#5f6b73;font-size:9pt;margin-top:2pt}
- #printout .pe{color:#687076;margin:0}
+ body{background:#fff;color:#000}
+ #printout{display:block;-webkit-print-color-adjust:exact;print-color-adjust:exact;color:#000;background:#fff;font:12pt/1.15 Garamond,"EB Garamond","Times New Roman",serif}
+ #printout p{margin:0}
+ #printout p.rl{border-bottom:.75pt solid #000;padding-bottom:1pt}
+ #printout a{color:#156082}
 }
 @media(prefers-reduced-motion:reduce){#panel,#scrim{transition:none}}
 </style></head><body>
@@ -390,7 +381,7 @@ ${inp('label','Date note','text','Morning Dec. 9 to afternoon Dec. 11')}${ta('no
 ${inp('deliverables','Deliverables')}${ta('notes','Notes')}
 <div class="pfoot" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px">${st?`<button class="lnk" data-open="${esc(x.storyId)}">Open its story</button>`:'<span></span>'}<button class="del" data-gdel>Delete video</button></div>`}
  else if(c==='homepage')b=`<h3>Home page item</h3>${inp('title','Title')}<div class="grid2"><label class="f"><span>Type</span><select data-g="kind">${['Video','Story','Feature','Banner'].map(o=>`<option${(x.kind||'Video')===o?' selected':''}>${o}</option>`).join('')}</select></label>${inp('since','Up since','date')}</div>${ta('notes','Notes')}<div class="pfoot"><button class="del" data-gdel>Remove from the list</button></div>`;
- else b=`<h3>Project</h3>${inp('title','Title')}<label class="f"><span>Status</span><select data-g="status">${PS.map(o=>`<option${(x.status||'In progress')===o?' selected':''}>${o}</option>`).join('')}</select></label>${inp('next','Next step')}${inp('due','Next step due','date')}${ta('notes','Notes')}<div class="pfoot"><button class="del" data-gdel>Delete project</button></div>`;
+ else b=`<h3>Project</h3>${inp('title','Title')}<label class="f"><span>Status</span><select data-g="status">${PS.map(o=>`<option${(x.status||'In progress')===o?' selected':''}>${o}</option>`).join('')}</select></label>${inp('url','Page address','url','https://')}${inp('next','Next step')}${inp('due','Next step due','date')}${ta('notes','Notes')}<div class="pfoot"><button class="del" data-gdel>Delete project</button></div>`;
  $('#panel').innerHTML=`<div class="ph"><button class="x" data-close>Close</button></div>${b}`;document.body.classList.add('pop');$('#panel').scrollTop=0}
 const curItem=()=>openId?['stories',openId]:(gen&&gen.c==='events')?['events',gen.id]:null;
 function refreshPanel(){const y=$('#panel').scrollTop;if(openId)openStory(openId);else if(gen)openGen(gen.c,gen.id);$('#panel').scrollTop=y}
@@ -402,14 +393,14 @@ function docsSec(x){const ds=Array.isArray(x.docs)?x.docs:[];
  return h}
 function addDoc(name,url){const c=curItem();if(!c)return;const x=S[c[0]][c[1]];if(!x)return;x.docs=[...(x.docs||[]),{name,url,added:iso(today())}];save();refreshPanel();render()}
 const NC=['Meeting','To do','Other'];
-function rNotes(){const ns=list('notes').filter(n=>match(n.title,n.category,n.window,n.notes));const G={};ns.forEach(n=>(G[n.category||'Other']??=[]).push(n));
+function rNotes(){const ns=list('notes').filter(n=>!n.report&&match(n.title,n.category,n.window,n.notes));const G={};ns.forEach(n=>(G[n.category||'Other']??=[]).push(n));
  const ks=Object.keys(G).sort((a,b)=>(NC.indexOf(a)+99)%99-(NC.indexOf(b)+99)%99);
  let h=`<section><div class="hd"><h2>Notes</h2><span class="mut">Meeting agendas and to-dos. Events live under Plan; placements, pages and the home page live under Site.</span></div>`;
  if(!ns.length)h+='<p class="empty">No notes yet.</p>';
  for(const k of ks)h+=`<div class="grp"><h3>${esc(k)}</h3><ul class="notes">${G[k].map(n=>`<li class="${n.done?'done':''}"><input type="checkbox" data-nd="${esc(n.id)}" ${n.done?'checked':''} aria-label="Done"><div class="nt"><b>${esc(n.title)}</b>${n.window?` <span class="mut">· ${esc(n.window)}</span>`:''}${n.notes?`<div class="mut">${esc(n.notes)}</div>`:''}</div><button class="lnk" data-ndel="${esc(n.id)}" style="margin-left:auto;min-height:0;padding:0;font-size:13px">Delete</button></li>`).join('')}</ul></div>`;
  h+=`<form class="addn" id="addn"><input id="nt" placeholder="Add a note" aria-label="New note"><select id="nc" aria-label="Category">${NC.map(c=>`<option>${c}</option>`).join('')}</select><button>Add</button></form>`;
  return h+'</section>'}
-function foot(){return `<div class="foot"><p>Signed in as ${esc(me||'')}. Changes are shared with everyone on the access list.</p>${isAdmin()?'<button class="ghost" id="aclBtn">Manage access</button><button class="ghost" id="restoreBtn">Import</button>':''}<button class="ghost" id="shareBtn">Share schedule</button><button class="ghost" id="backup">Back up</button><button class="ghost" id="signout">Sign out</button></div>`}
+function foot(){return `<div class="foot"><p>Signed in as ${esc(me||'')}. Changes are shared with everyone on the access list.</p>${isAdmin()?'<button class="ghost" id="aclBtn">Manage access</button><button class="ghost" id="restoreBtn">Import</button>':''}<button class="ghost" id="shareBtn">Web update</button><button class="ghost" id="backup">Back up</button><button class="ghost" id="signout">Sign out</button></div>`}
 function openAccess(){openId=null;gen=null;openCard=null;openBoard=null;delArm=false;const ad=acl.admins||[],mem=(acl.members||[]).filter(e=>!ad.includes(e));
  const row=(e,r)=>`<li><span>${esc(e)} <span class="mut">${r}</span></span>${e===me?'<span class="mut">You</span>':`<button class="lnk" data-aclrm="${esc(e)}">Remove</button>`}</li>`;
  $('#panel').innerHTML=`<div class="ph"><button class="x" data-close>Close</button></div><h3>Who can use this desk</h3>
@@ -474,36 +465,100 @@ function cardToStory(cid){const c=S.cards[cid];if(!c)return;const b=S.boards[c.b
  const first=String(c.text||'').split('\n').map(x=>x.trim()).find(Boolean)||(c.kind==='image'?'Story from board image':'New story');
  const id=newId('s');S.stories[id]={title:first.slice(0,90),date:'',writer:'',topic:b.name||'',notes:[String(c.text||'').trim(),okUrl(c.url)?c.url.trim():'','Made from the '+(b.name||'')+' board.'].filter(Boolean).join('\n\n'),steps:{}};
  c.storyId=id;save();toast('Added to Ideas as an unscheduled story.');render();openStory(id)}
-/* Share schedule: Comms stories in a date range, grouped by week. A video appears only under the story that uses it. Notes are left out. */
-function shareData(a,b,undated){const out={weeks:[],undated:[]};
- const item=s=>{const d=pd(s.date),g=stage(s),v=s.videoId&&S.videos[s.videoId],nd=pd(s.nextDue);
-  const when=!d?(s.dateLabel||'No date yet'):s.tentative?(s.dateLabel||W[d.getDay()]+', '+fmt(d))+' (tentative)':W[d.getDay()]+', '+fmt(d);
-  const tags=evTags(s).map(t=>{if(t!=='Trifecta')return t;const r=triR(s),p=r.pos&&r.pos!=='General'?' '+r.pos:'',rs=triRange(r);return 'Trifecta'+p+(rs?' ('+rs+')':'')});
-  const lines=[];if(s.next)lines.push('Next step: '+s.next+(nd?', due '+fmt(nd):''));
-  if(v)lines.push('Video: '+[v.title,v.status||'Planned',v.dates].filter(Boolean).join(' · '));
-  if(tags.length)lines.push(tags.join(', '));
-  return{when,title:String(s.title||'Untitled'),stage:g.label,writer:s.writer||'',lines}};
- const all=list('stories');
- for(let w=monday(a);w<=b;w=addD(w,7)){const lo=w<a?a:w,e=addD(w,6),hi=e>b?b:e;
-  const xs=all.filter(s=>{const d=pd(s.date);return d&&d>=lo&&d<=hi}).sort(byDate);
-  out.weeks.push({label:'Week of '+fmt(w),range:fmt(lo)+' to '+fmt(hi),items:xs.map(item)})}
- if(undated)out.undated=all.filter(s=>!pd(s.date)&&stage(s).label!=='Published').sort((p,q)=>String(p.title).localeCompare(String(q.title))).map(item);
- return out}
-const shareTitle='Comms web publishing schedule';
-const shareSub=(a,b)=>fmt(a)+(a.getFullYear()!==b.getFullYear()?', '+a.getFullYear():'')+' to '+fmt(b)+', '+b.getFullYear()+' · Prepared '+fmt(today())+', '+today().getFullYear();
-function openShare(){openId=null;gen=null;openCard=null;openBoard=null;delArm=false;const m=monday(today());
- $('#panel').innerHTML=`<div class="ph"><button class="x" data-close>Close</button></div><h3>Share the schedule</h3>
-<p class="mut hint">Makes a copy of the Comms story schedule to send to others. Stories are grouped by week. A Broadcast video is listed only under the story that uses it. Story notes are left out.</p>
-<div class="grid2"><label class="f"><span>From</span><input type="date" id="shA" value="${iso(m)}"></label><label class="f"><span>To</span><input type="date" id="shB" value="${iso(addD(m,27))}"></label></div>
-<label class="chk"><input type="checkbox" id="shU"> Also list stories that have no date yet</label>
-<div class="pfoot shbtns"><button class="add" id="shPrint">Print or save as PDF</button><button class="ghost" id="shWord">Download Word file</button></div>
+/* Web update report. Matches the weekly "Web Publishing Schedule" Word file: same sections, wording, formatting and file name.
+   Blocks: {k:'p',runs:[{t,b,u,link}],rule} for a paragraph, {k:'blank',rule} for an empty one. rule puts a line under it. */
+const APM=['Jan.','Feb.','March','April','May','June','July','Aug.','Sept.','Oct.','Nov.','Dec.'];
+const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const apDate=d=>APM[d.getMonth()]+' '+d.getDate();
+const RPT='report-text';
+const RPT_AFTER='**Question for Broadcast:** Plan/timeline regarding Year End Franklin Video for End of Year Giving. Dec. 10 delivery?\n---\n---';
+const RPT_GEN=`# US REBUILDS
+**Helene recovery**
+--Burnsville subdivision (BC investigating); dedication dates??—need to assign writer/photog
+--Church grant program—grand opening???
+
+Possible coverages for USR in WVa. or Tejas.
+---
+# Upcoming Community Medical Outreach Clinics
+
+# 2027
+**Confirmed (all confirmed clinics are ½ day Friday, full day Saturday, 1/2 Sunday)**
+February 19-21 – Corinth, MS – Oakland Baptist
+!!April 16-18 – Mountain City, TN – A Local Gathering!!
+June 25-27 – San Angelo, TX – PaulAnn Church
+August 27-29 – St. Louis, MO – Bonhomme Presb and 6 community churches in North City
+October ? – Chinle, AZ – Likely to be Grace Community Church (NADR partner for current response)
+---
+
+**Ukraine**: 5-year anniversary, likely trips—Comms completed in September; BC in November.
+
+**Cambodia IDPs**: met with Projects; trip in second half of year Comms completed October (2-10). BC going in Dec?
+---
+
+**Cambodia, Ukraine content coming, not scheduled yet**
+
+**Israel heart surgeries (2 articles) coming, not scheduled yet**
+---
+
+**OCC**
+**Jefferson—holding at discretion of OCC? This year or next?**
+See schedule for other OCC projects
+---`;
+const rptDoc=()=>S.notes[RPT]||null;
+const rptText=f=>{const d=rptDoc();return d&&typeof d[f]==='string'?d[f]:(f==='after'?RPT_AFTER:RPT_GEN)};
+/* Typed text: "# " starts a bold, underlined heading; **text** is bold; !!text!! is red; a line of --- is a blank line with a rule under it. */
+function textBlocks(src,c){return String(src||'').replace(/\r/g,'').split('\n').map(l=>{const x=l.replace(/\s+$/,'');
+ if(/^-{3,}$/.test(x.trim()))return{k:'blank',rule:1};
+ if(!x.trim())return{k:'blank'};
+ if(/^#\s+/.test(x))return{k:'p',runs:[{t:x.replace(/^#\s+/,''),b:1,u:1,c}]};
+ const runs=[];x.split(/(\*\*[^*]+\*\*|!![^!]+!!)/).forEach(seg=>{if(!seg)return;const m=seg.match(/^\*\*([^*]+)\*\*$/),r=seg.match(/^!!([^!]+)!!$/);runs.push(m?{t:m[1],b:1,c}:r?{t:r[1],c:'FF0000'}:{t:seg,c})});
+ return{k:'p',runs}})}
+const SPECIFIC=/^((jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d|week of\b)/i;
+const sLabel=s=>String(s.dateLabel||'').trim();
+const sWhen=s=>sLabel(s)||(pd(s.date)?apDate(pd(s.date)):'');
+const sLine=s=>({k:'p',runs:[{t:sWhen(s)+': '+String(s.title||'Untitled')+(String(s.writer||'').trim()?' ('+String(s.writer).trim()+')':'')}]});
+function reportBlocks(rd,thru){const B=[],P=(t,o={})=>B.push({k:'p',runs:[{t,...o}]}),blank=()=>B.push({k:'blank'});
+ const m0=monday(rd),m1=addD(m0,7),all=list('stories');
+ P(rd.getDate()+' '+MONTHS[rd.getMonth()]+' '+rd.getFullYear()+' | Web Publishing Schedule',{b:1});blank();
+ P('PUBLISHING SCHEDULE',{b:1});blank();
+ all.filter(s=>{const d=pd(s.date);return d&&d>=m0&&d<m1}).sort(byDate).forEach(s=>B.push(sLine(s)));
+ blank();P('NEXT WEEK & BEYOND',{b:1});
+ const later=all.filter(s=>{const d=pd(s.date);return d&&d>=m1&&d<=thru}),vague=s=>sLabel(s)&&!SPECIFIC.test(sLabel(s));
+ const firm=later.filter(s=>!vague(s)).sort(byDate),loose=[...later.filter(vague),...all.filter(s=>!pd(s.date)&&sLabel(s)&&stage(s).label!=='Published')].sort(byDate);
+ let wk=null;firm.forEach(s=>{const w=iso(monday(pd(s.date)));if(wk&&w!==wk)blank();wk=w;B.push(sLine(s))});
+ if(loose.length){if(firm.length)blank();loose.forEach(s=>B.push(sLine(s)))}
+ B.push({k:'p',runs:[{t:' ',b:1}]});P('ONGOING',{b:1});
+ list('projects').filter(x=>x.status!=='Paused').sort((a,b)=>PS.indexOf(a.status)-PS.indexOf(b.status)||String(a.title).localeCompare(String(b.title))).forEach(x=>{
+  const ti=String(x.title||''),url=okUrl(x.url)?x.url.trim():(String(x.notes||'').match(/https:\/\/\S+/i)||[''])[0].replace(/[).,]+$/,'');
+  if(!url)return P(ti);const m=ti.match(/^(.*?)(\s+landing page)$/i);
+  B.push({k:'p',runs:m?[{t:m[1],b:1,link:url},{t:m[2]}]:[{t:ti,b:1,link:url}]})});
+ B.push({k:'p',runs:[{t:' '}]});blank();
+ P('CURRENT VIDEOS ON HOME SCREEN',{b:1});
+ list('homepage').filter(x=>(x.kind||'Video')==='Video').sort((a,b)=>(a.order||0)-(b.order||0)||String(a.title).localeCompare(String(b.title))).forEach(x=>B.push({k:'p',runs:[{t:String(x.title||'')}],rule:1}));
+ B.push({k:'blank',rule:1});
+ B.push(...textBlocks(rptText('after'),'215E99'));
+ blank();P('GENERAL UPDATES AND FUTURE CONTENT',{b:1});blank();
+ B.push(...textBlocks(rptText('general')));
+ return B}
+const reportName=d=>M[d.getMonth()].toUpperCase()+d.getDate()+'-'+String(d.getFullYear()).slice(2)+'Webupdate';
+function openShare(){openId=null;gen=null;openCard=null;openBoard=null;delArm=false;const t0=today();
+ $('#panel').innerHTML=`<div class="ph"><button class="x" data-close>Close</button></div><h3>Web update</h3>
+<p class="mut hint">Makes the weekly Web Publishing Schedule. Publishing Schedule lists the stories dated in the week of the report date. Next Week &amp; Beyond lists later stories through the end date, with a blank line between weeks; stories whose date note is not a specific date, such as Early Feb, come last. Ongoing lists projects from the Site page that are not paused. Current Videos on Home Screen lists the home page videos from the Site page.</p>
+<div class="grid2"><label class="f"><span>Report date</span><input type="date" id="shA" value="${iso(t0)}"></label><label class="f"><span>Next Week &amp; Beyond runs through</span><input type="date" id="shB" value="${iso(addD(monday(t0),90))}"></label></div>
+<label class="f"><span>After the home screen videos</span><textarea id="shAfter" rows="4">${esc(rptText('after'))}</textarea></label>
+<label class="f"><span>General updates and future content</span><textarea id="shGen" rows="16">${esc(rptText('general'))}</textarea></label>
+<p class="mut hint">In these two boxes, start a line with # and a space for a bold, underlined heading. Put ** on both sides of words to make them bold, or !! on both sides to make them red. A line of three hyphens (---) adds a blank line with a rule under it. The text is shared with everyone on the desk and stays here for next week.</p>
+<div class="pfoot shbtns"><button class="add" id="shWord">Download Word file</button><button class="ghost" id="shPrint">Print or save as PDF</button></div>
 <p class="mut hint">To make a PDF, choose Print, then choose Save as PDF as the printer.</p>`;
  document.body.classList.add('pop');$('#panel').scrollTop=0}
-function shareRange(){const a=pd($('#shA').value),b=pd($('#shB').value);if(!a||!b){toast('Choose both dates.');return null}if(b<a){toast('The end date is before the start date.');return null}return[a,b,$('#shU').checked]}
-function sharePrint(){const r=shareRange();if(!r)return;const[a,b,u]=r,d=shareData(a,b,u);
- const tbl=xs=>`<table><thead><tr><th>Date</th><th>Story</th><th>Stage</th><th>Writer</th></tr></thead><tbody>${xs.map(x=>`<tr><td class="pw">${esc(x.when)}</td><td><b>${esc(x.title)}</b>${x.lines.map(l=>`<div class="pl">${esc(l)}</div>`).join('')}</td><td>${esc(x.stage)}</td><td>${esc(x.writer)}</td></tr>`).join('')}</tbody></table>`;
- $('#printout').innerHTML=`<h1>${shareTitle}</h1><p class="psub">${esc(shareSub(a,b))}</p>${d.weeks.map(w=>`<section><h2>${esc(w.label)} <span>${esc(w.range)} · ${w.items.length} ${w.items.length===1?'story':'stories'}</span></h2>${w.items.length?tbl(w.items):'<p class="pe">Nothing scheduled.</p>'}</section>`).join('')}${u?`<section><h2>No date yet <span>${d.undated.length} ${d.undated.length===1?'story':'stories'}</span></h2>${d.undated.length?tbl(d.undated):'<p class="pe">None.</p>'}</section>`:''}`;
- const t=document.title;document.title=shareTitle+' '+iso(a)+' to '+iso(b);window.print();document.title=t}
+function rptSave(f,v){if(!S.notes[RPT])S.notes[RPT]={report:true,title:'Web update text',after:RPT_AFTER,general:RPT_GEN};S.notes[RPT][f]=v;clearTimeout(rptSave.h);rptSave.h=setTimeout(save,600)}
+function shareRange(){const a=pd($('#shA').value),b=pd($('#shB').value);if(!a||!b){toast('Choose both dates.');return null}if(b<monday(a)){toast('The end date is before the report week.');return null}return[a,b]}
+/* Consecutive ruled paragraphs share one rule under the last of them, as in Word. */
+function sharePrint(){const r=shareRange();if(!r)return;const[a,b]=r,B=reportBlocks(a,b);
+ $('#printout').innerHTML=B.map((x,i)=>{const rl=x.rule&&!(B[i+1]&&B[i+1].rule);
+  const inner=x.k==='blank'?'&nbsp;':x.runs.map(r=>{let h=esc(r.t);if(r.u)h=`<u>${h}</u>`;if(r.b)h=`<b>${h}</b>`;if(r.c&&!r.link)h=`<span style="color:#${r.c}">${h}</span>`;if(r.link)h=`<a href="${esc(r.link)}">${h}</a>`;return h}).join('');
+  return `<p${rl?' class="rl"':''}>${x.k!=='blank'&&!x.runs.some(r=>String(r.t).trim())?'&nbsp;':inner}</p>`}).join('');
+ const t=document.title;document.title=reportName(a);window.print();document.title=t}
 /* Word file: a minimal .docx built here, so nothing extra has to load. */
 const xq=v=>String(v??'').replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
@@ -517,28 +572,21 @@ function zipStore(files){const en=new TextEncoder(),parts=[],cd=[];let off=0;
  let cdl=0;for(const r of cd)for(const p of r){parts.push(p);cdl+=p.length}
  parts.push(le(0x06054b50,4),le(0,2),le(0,2),le(files.length,2),le(files.length,2),le(cdl,4),le(off,4),le(0,2));
  return new Blob(parts,{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'})}
-function shareDocx(d,a,b,u){
- const run=(t,o={})=>`<w:r><w:rPr>${o.b?'<w:b/>':''}${o.c?`<w:color w:val="${o.c}"/>`:''}${o.sz?`<w:sz w:val="${o.sz}"/><w:szCs w:val="${o.sz}"/>`:''}</w:rPr><w:t xml:space="preserve">${xq(t)}</w:t></w:r>`;
- const para=(runs,o={})=>`<w:p><w:pPr>${o.keep?'<w:keepNext/>':''}<w:spacing w:before="${o.before||0}" w:after="${o.after??0}"/></w:pPr>${runs}</w:p>`;
- const W4=[1700,4900,1500,1260],brd='<w:tcBorders><w:bottom w:val="single" w:sz="4" w:color="D9DDE0"/></w:tcBorders>';
- const cell=(i,body,hdr)=>`<w:tc><w:tcPr><w:tcW w:w="${W4[i]}" w:type="dxa"/>${brd}${hdr?'<w:shd w:val="clear" w:color="auto" w:fill="EEF3F5"/>':''}</w:tcPr>${body}</w:tc>`;
- const row=(cells,hdr)=>`<w:tr>${hdr?'<w:trPr><w:tblHeader/><w:cantSplit/></w:trPr>':'<w:trPr><w:cantSplit/></w:trPr>'}${cells.map((c,i)=>cell(i,c,hdr)).join('')}</w:tr>`;
- const tbl=xs=>`<w:tbl><w:tblPr><w:tblW w:w="9360" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="60" w:type="dxa"/><w:left w:w="80" w:type="dxa"/><w:bottom w:w="60" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${W4.map(w=>`<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>`+
-  row(['Date','Story','Stage','Writer'].map(h=>para(run(h,{b:1,sz:18,c:'4A5560'}))),1)+
-  xs.map(x=>row([para(run(x.when,{sz:20})),para(run(x.title,{b:1,sz:21}))+x.lines.map(l=>para(run(l,{sz:18,c:'5F6B73'}),{before:30})).join(''),para(run(x.stage,{sz:20})),para(run(x.writer,{sz:20}))])).join('')+'</w:tbl>';
- const head=(t,s)=>para(run(t,{b:1,sz:26,c:'1F5A6E'})+run('   '+s,{sz:18,c:'687076'}),{before:280,after:100,keep:1});
- let body=para(run(shareTitle,{b:1,sz:36}),{after:60})+para(run(shareSub(a,b),{sz:20,c:'687076'}),{after:120});
- for(const w of d.weeks){body+=head(w.label,w.range+' · '+w.items.length+' '+(w.items.length===1?'story':'stories'));body+=w.items.length?tbl(w.items):para(run('Nothing scheduled.',{sz:20,c:'687076'}))}
- if(u){body+=head('No date yet',d.undated.length+' '+(d.undated.length===1?'story':'stories'));body+=d.undated.length?tbl(d.undated):para(run('None.',{sz:20,c:'687076'}))}
- const doc=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1080" w:right="1440" w:bottom="1080" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>`;
- const styles=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="Calibri" w:cs="Calibri"/><w:sz w:val="22"/><w:szCs w:val="22"/><w:color w:val="1B1F22"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="264" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults></w:styles>`;
+function shareDocx(B){const links=[];
+ const rp=o=>`<w:rPr>${o.link?'<w:rStyle w:val="Hyperlink"/>':''}<w:rFonts w:ascii="Garamond" w:hAnsi="Garamond"/>${o.b?'<w:b/><w:bCs/>':''}${o.u?'<w:u w:val="single"/>':''}<w:color w:val="${o.link?'156082':o.c||'000000'}"/></w:rPr>`;
+ const run=o=>{const r=`<w:r>${rp(o)}<w:t xml:space="preserve">${xq(o.t)}</w:t></w:r>`;if(!o.link)return r;links.push(o.link);return `<w:hyperlink r:id="rIdL${links.length}" w:history="1">${r}</w:hyperlink>`};
+ const brd='<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="auto"/></w:pBdr>';
+ const body=B.map(x=>{const f=x.runs&&x.runs[0]||{};return `<w:p><w:pPr>${x.rule?brd:''}${rp({b:f.b,u:f.u,c:f.c})}</w:pPr>${x.k==='blank'?'':x.runs.map(run).join('')}</w:p>`}).join('');
+ const doc=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>${body}<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/><w:cols w:space="720"/></w:sectPr></w:body></w:document>`;
+ const styles=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Garamond" w:hAnsi="Garamond" w:eastAsia="Garamond" w:cs="Times New Roman"/><w:kern w:val="2"/><w:sz w:val="24"/><w:szCs w:val="24"/><w:lang w:val="en-US" w:eastAsia="en-US" w:bidi="ar-SA"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="160" w:line="278" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr></w:style><w:style w:type="character" w:default="1" w:styleId="DefaultParagraphFont"><w:name w:val="Default Paragraph Font"/><w:uiPriority w:val="1"/><w:semiHidden/><w:unhideWhenUsed/></w:style><w:style w:type="character" w:styleId="Hyperlink"><w:name w:val="Hyperlink"/><w:basedOn w:val="DefaultParagraphFont"/><w:uiPriority w:val="99"/><w:unhideWhenUsed/><w:rPr><w:color w:val="0000FF"/><w:u w:val="single"/></w:rPr></w:style></w:styles>`;
+ const rels=links.map((u,i)=>`<Relationship Id="rIdL${i+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="${xq(u)}" TargetMode="External"/>`).join('');
  return zipStore([
   ['[Content_Types].xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>'],
   ['_rels/.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'],
-  ['word/_rels/document.xml.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
+  ['word/_rels/document.xml.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'+rels+'</Relationships>'],
   ['word/document.xml',doc],['word/styles.xml',styles]])}
-function shareWord(){const r=shareRange();if(!r)return;const[a,b,u]=r,blob=shareDocx(shareData(a,b,u),a,b,u);
- const el=document.createElement('a');el.href=URL.createObjectURL(blob);el.download='Comms schedule '+iso(a)+' to '+iso(b)+'.docx';document.body.appendChild(el);el.click();setTimeout(()=>{URL.revokeObjectURL(el.href);el.remove()},1000);toast('Word file downloaded.')}
+function shareWord(){const r=shareRange();if(!r)return;const[a,b]=r,blob=shareDocx(reportBlocks(a,b));
+ const el=document.createElement('a');el.href=URL.createObjectURL(blob);el.download=reportName(a)+'.docx';document.body.appendChild(el);el.click();setTimeout(()=>{URL.revokeObjectURL(el.href);el.remove()},1000);toast('Word file downloaded.')}
 function doBackup(){const out={app:'SP Web Management Desk',version:1,exported:new Date().toISOString()};COLS.forEach(c=>out[c]=S[c]);
  const blob=new Blob([JSON.stringify(out,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='publishing-desk-backup-'+iso(today())+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);toast('Backup downloaded.')}
 async function doRestore(file){let d;try{d=JSON.parse(await file.text());if(!d||!COLS.some(c=>d[c]&&typeof d[c]==='object'))throw 0}catch(e){toast('That file is not an SP Web Management Desk backup.');return}
@@ -591,6 +639,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button,[data-ope
  if(t.id==='add'){const id=newId('s');S.stories[id]={title:'New story',date:'',writer:'',topic:'',notes:'',steps:{}};save();render();openStory(id);const f=$('#panel [data-f=title]');f.focus();f.select()}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&(openId||openCard||openBoard||gen))closePanel();if(e.key!=='Enter'||!e.target.dataset)return;if(e.target.dataset.gen)openGen(e.target.dataset.gen,e.target.dataset.gid);else if(e.target.dataset.open)openStory(e.target.dataset.open);else if(e.target.dataset.card)openCardPanel(e.target.dataset.card)});
 document.addEventListener('input',e=>{const t=e.target;
+ if(t.id==='shAfter'||t.id==='shGen')return rptSave(t.id==='shAfter'?'after':'general',t.value);
  if(t.dataset.cf&&openCard&&S.cards[openCard]){S.cards[openCard][t.dataset.cf]=t.value;clearTimeout(t._h);t._h=setTimeout(save,400)}
  if(t.dataset.bf&&openBoard&&S.boards[openBoard]){S.boards[openBoard].name=t.value;clearTimeout(t._h);t._h=setTimeout(save,400)}});
 document.addEventListener('change',e=>{const t=e.target;

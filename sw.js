@@ -1,5 +1,5 @@
 // Lets the desk open quickly and without a connection. Change VERSION whenever you upload a new index.html.
-const VERSION = 'desk-v4';
+const VERSION = 'desk-v5';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 // Only these files are saved for offline use. Database and sign-in traffic always goes straight to the network.
 const CACHEABLE = u => u.origin === self.location.origin ||
